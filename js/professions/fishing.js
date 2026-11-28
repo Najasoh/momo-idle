@@ -69,13 +69,41 @@ Idle.professions.fishing = {
     const fishingSounds = ["fishing1", "fishing2", "fishing3", "fishing4"];
     Idle.systems.sound.play(fishingSounds[Math.floor(Math.random() * fishingSounds.length)], false);
     if (spot.consume) Idle.systems.inventory.removeQty(state.slots, spot.consume, 1);
+    if (spot.tool === "big_fishing_net") {
+      state.bigNetCharges = (state.bigNetCharges || 30) - 1;
+      if (state.bigNetCharges <= 0) {
+        Idle.systems.inventory.removeQty(state.slots, "big_fishing_net", 1);
+        state.bigNetCharges = 30;
+      }
+    }
+    const splash = ["water_splash01", "water_splash02", "water_splash03"];
+    if (spot.tool === "small_fishing_net" || spot.tool === "big_fishing_net") Idle.systems.sound.play(splash[Math.floor(Math.random() * splash.length)], false);
     if (fish.id === "raw_awabi_snail") {
       const t = Math.max(0, Math.min(1, (skill.level - 5) / 94));
       const chance = 0.44 + t * (0.99 - 0.44);
       if (Math.random() > chance) return { kind: "ok", text: "The snail got away." };
     }
+    if (fish.id === "raw_mackerel") {
+      const t = Math.max(0, Math.min(1, (skill.level - 16) / 83));
+      const chance = 0.09 + t * (0.29 - 0.09);
+      if (Math.random() > chance) return { kind: "ok", text: "The mackerel got away." };
+    }
+    if (fish.id === "raw_cod") {
+      const t = Math.max(0, Math.min(1, (skill.level - 23) / 76));
+      const chance = 0.07 + t * (0.22 - 0.07);
+      if (Math.random() > chance) return { kind: "ok", text: "The cod got away." };
+    }
     let qty = 1;
     if (fish.id === "raw_awabi_snail") qty = 1 + Math.min(21, Math.floor(skill.level / 5));
+    if (spot.tool === "big_fishing_net" && state.equipment && state.equipment.neck === "certified_big_fishing_netter") {
+      const pool = table.filter((f) => skill.level >= f.level);
+      for (let i = 0; i < 9; i++) {
+        if (Math.random() < 0.5 && pool.length) {
+          const extra = pool[Math.floor(Math.random() * pool.length)];
+          Idle.systems.inventory.add(state.slots, extra.id, 1);
+        }
+      }
+    }
     if (!Idle.systems.inventory.add(state.slots, fish.id, qty)) {
       state.activity = null;
       return { kind: "full", text: "Inventory is full. Fishing stopped." };

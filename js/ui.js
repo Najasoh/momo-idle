@@ -44,6 +44,7 @@ Idle.ui = {
       this.paintAmbience(now);
       this.syncGeSound();
       this.syncWalkSound();
+      this.syncWaterSound();
       this.drainPrayers(now);
       if (Idle.state.bury) return;
       if (Idle.state.fight || Idle.state.leave || Idle.state.exit || Idle.state.altar || Idle.state.questRun || (Idle.state.activity && Idle.state.activity.phase === "travel") || (Idle.state.grave && (Idle.state.grave.phase === "walk" || Idle.state.grave.phase === "home"))) return;
@@ -1501,6 +1502,18 @@ Idle.ui = {
     }
   },
 
+  syncWaterSound() {
+    const act = Idle.state.activity;
+    const fishing = act && act.profession === "fishing" && act.phase !== "travel";
+    const spot = fishing && Idle.professions.fishing.nodeById(act.id);
+    const net = spot && (spot.tool === "small_fishing_net" || spot.tool === "big_fishing_net");
+    if (net && !this.waterSound) this.waterSound = Idle.systems.sound.play("watersway", true);
+    if (!net && this.waterSound) {
+      this.waterSound.pause();
+      this.waterSound = null;
+    }
+  },
+
   syncActivitySound() {
     const cooking = Idle.state.activity && Idle.state.activity.profession === "cooking";
     const anvil = Idle.state.activity && Idle.state.activity.profession === "anvil";
@@ -1550,6 +1563,13 @@ Idle.ui = {
   },
 
   paintBuffTimers() {
+    if (Idle.state.teaBuff && Date.now() >= Idle.state.teaBuff.nextDecay) {
+      Idle.state.teaBuff.attack = Math.max(0, Idle.state.teaBuff.attack - 1);
+      Idle.state.teaBuff.nextDecay = Date.now() + 60000;
+      Idle.state.teaBuff.until = Date.now() + 60000;
+      if (Idle.state.teaBuff.attack <= 0) Idle.state.teaBuff = null;
+      this.render();
+    }
     document.querySelectorAll("[data-buff-left]").forEach((el) => {
       const started = Number(el.dataset.buffLeft);
       const left = Math.max(0, 60 - Math.floor((performance.now() - started) / 1000));
@@ -1575,6 +1595,27 @@ Idle.ui = {
     Idle.systems.inventory.removeQty(Idle.state.slots, slot.id, 1);
     if (next) Idle.systems.inventory.add(Idle.state.slots, next, 1);
     Idle.state.pushLog({ kind: "pick", text: `Drank attack potion. +${boost} Attack for 60s.` });
+    Idle.systems.save.write(Idle.state);
+    this.render();
+  },
+
+  drinkTea() {
+    const selected = Idle.state.selectedSlot;
+    const slot = selected === null ? null : Idle.state.slots[selected];
+    if (!slot || slot.id !== "cup_of_tea") return;
+    const attack = Idle.state.combatSkills.attack.level;
+    const boost = attack >= 50 ? 3 + Math.floor(attack * 0.03) : 2 + Math.floor(attack * 0.02);
+    Idle.state.teaBuff = { attack: boost, until: Date.now() + 60000, nextDecay: Date.now() + 60000 };
+    this.buffsOpen = true;
+    const max = Idle.state.combatSkills.hitpoints.level;
+    const current = Idle.state.fight ? Idle.state.fight.playerHp : (Idle.state.hp || max);
+    const healed = Math.min(3, max - current);
+    if (Idle.state.fight) Idle.state.fight.playerHp = current + healed;
+    else Idle.state.hp = current + healed;
+    Idle.systems.inventory.removeQty(Idle.state.slots, "cup_of_tea", 1);
+    Idle.systems.inventory.add(Idle.state.slots, "empty_cup", 1);
+    Idle.state.pushLog({ kind: "pick", text: `Drank cup of tea. +${healed} hp, +${boost} Attack for 60s.` });
+    Idle.systems.sound.play("waterskin", false);
     Idle.systems.save.write(Idle.state);
     this.render();
   },
@@ -1847,7 +1888,7 @@ Idle.ui = {
   cooking() {
     const skill = Idle.state.skills.cooking;
     const pct = Math.max(0, Math.min(100, (skill.xp / skill.xpToNext) * 100));
-    const recipes = Idle.professions.cooking.nodes();
+    const recipes = Idle.professions.cooking.nodes().filter((r) => !r.fishReq || (Idle.state.skills.fishing && Idle.state.skills.fishing.level >= r.fishReq));
     return `
       <section class="panel">
         <div class="screen-head">
@@ -1866,7 +1907,7 @@ Idle.ui = {
         <div class="wheel" data-wheel>
           ${recipes.map((recipe) => {
             const active = Idle.state.activity && Idle.state.activity.profession === "cooking" && Idle.state.activity.id === recipe.id;
-            return `<button class="node wheel-item cook-row ${active ? "active" : ""}" data-cook="${recipe.id}"><span class="swatch">${this.iconHtml(recipe.id, recipe)}</span><span class="cook-copy"><span class="node-name">${recipe.name}</span><span class="ingredient-row">${recipe.alternatives.map((id) => `<span>${id.replaceAll("_", " ")} +1</span>`).join("")}</span></span></button>`;
+            return `<button class="node wheel-item cook-row ${active ? "active" : ""}" data-cook="${recipe.id}"><span class="swatch">${this.iconHtml(recipe.id, recipe)}</span><span class="cook-copy"><span class="node-name">${recipe.name}</span><span class="ingredient-row">${recipe.cost ? Object.entries(recipe.cost).map(([id, qty]) => `<span>${id.replaceAll("_", " ")} +${qty}</span>`).join("") : (recipe.alternatives || []).map((id) => `<span>${id.replaceAll("_", " ")} +1</span>`).join("")}</span></span></button>`;
           }).join("")}
         </div>
       </section>
@@ -2274,7 +2315,7 @@ Idle.ui = {
           </div>
         </div>
         ${this.styleButtons()}
-        ${this.buffsPanel()}
+        ${this.buffsOpen ? this.buffsPanel() : ""}
         ${tracker}
       </header>
     `;
@@ -2467,19 +2508,23 @@ Idle.ui = {
     }
     if (Idle.state.teaBuff) {
       const left = Math.max(0, Math.ceil((Idle.state.teaBuff.until - Date.now()) / 1000));
-      if (left > 0) buffs.push(`Tea +${Idle.state.teaBuff.attack} Attack ${left}s`);
+      if (left > 0) buffs.push(`<img src="images/cup_of_tea.png" alt="" style="width:22px;height:22px;vertical-align:middle"> Tea +${Idle.state.teaBuff.attack} Attack ${left}s`);
     }
     if (Idle.state.town === "al_kharid" && Idle.state.heat) {
       const left = Math.max(0, Math.ceil((Idle.state.heat.until - performance.now()) / 1000));
       buffs.push(`Heat ${left}s`);
     }
+    (Idle.state.prayers || []).forEach((id) => {
+      const prayer = Idle.data.prayers.find((p) => p.id === id);
+      if (prayer) buffs.push(`<span style="color:#6a8a4a">${prayer.name}</span>`);
+    });
     (Idle.state.buffs || []).forEach((buff) => {
       if (buff.left > 0) {
         const icon = buff.icon ? `<img src="images/${buff.icon}.png" alt="" style="width:28px;height:28px;vertical-align:middle">` : "";
         buffs.push(`${icon}<span data-buff-left="${buff.startedAt || 0}">${Math.ceil(buff.left)}s</span>`);
       }
     });
-    return `<div class="buffs-panel" style="padding:4px 8px;background:#1a1410;border-bottom:1px solid #3a2e22">${buffs.length ? buffs.join(" · ") : "No active buffs"}</div>`;
+    return `<div class="buffs-panel" style="padding:6px 10px;background:#1a1410;border-bottom:1px solid #3a2e22;font-size:14px">${buffs.length ? buffs.join(" · ") : "No active buffs"}</div>`;
   },
 
   paintCampfire(now) {
@@ -4431,7 +4476,10 @@ Idle.ui = {
             <p class="kicker">Combat ${Idle.systems.combat.level(skills)}</p>
             <div class="stat-bubbles">${names.map((name) => {
               const boost = (Idle.state.buffs || []).filter((buff) => buff.id === name && buff.left > 0).reduce((sum, buff) => sum + (buff.amount || 0), 0);
-              const sign = boost > 0 ? ` +${boost}` : boost < 0 ? ` ${boost}` : "";
+              const tea = name === "attack" && Idle.state.teaBuff ? Idle.state.teaBuff.attack : 0;
+              const prayer = this.prayerBonus(name);
+              const total = boost + tea + Math.floor(skills[name].level * prayer);
+              const sign = total > 0 ? ` +${total}` : total < 0 ? ` ${total}` : "";
               return `<span class="pill">${name} ${skills[name].level}${sign}</span>`;
             }).join("")}</div>
           </div>
@@ -5330,6 +5378,7 @@ Idle.ui = {
         <p class="kicker">Other bonuses</p>
         <p>Melee str: ${sign(bonus.strength)} · Ranged str: ${sign(bonus.rangedStrength)}</p>
         <p>Magic dmg: ${bonus.magicDamage}% · Prayer: ${sign(bonus.prayer)}</p>
+        ${Idle.state.teaBuff && Idle.state.teaBuff.attack > 0 ? `<p class="kicker">Tea buff</p><p>+${Idle.state.teaBuff.attack} Attack</p>` : ""}
         ${this.prayerLines()}
         ${this.effectLines()}
         <p class="kicker">Target-specific</p>
@@ -5497,6 +5546,23 @@ Idle.ui = {
     this.render();
   },
 
+  openCrate() {
+    const selected = Idle.state.selectedSlot;
+    const slot = selected === null ? null : Idle.state.slots[selected];
+    if (!slot || slot.id !== "rogues_equipment_crate") return;
+    const pieces = ["thief_red_mask", "thief_boots", "thief_legs", "thief_fingerless_gloves", "thief_leather_vest"];
+    Idle.systems.inventory.removeQty(Idle.state.slots, "rogues_equipment_crate", 1);
+    if (Math.random() < 0.15) {
+      const drop = pieces[Math.floor(Math.random() * pieces.length)];
+      Idle.systems.inventory.add(Idle.state.slots, drop, 1);
+      Idle.state.pushLog({ kind: "pick", text: `Opened crate: ${drop.replaceAll("_", " ")}.` });
+    } else {
+      Idle.state.pushLog({ kind: "full", text: "Opened crate: nothing." });
+    }
+    Idle.systems.save.write(Idle.state);
+    this.render();
+  },
+
   inventory() {
     const catalog = Idle.systems.inventory.catalog();
     const used = Idle.systems.inventory.usedCount(Idle.state.slots);
@@ -5541,6 +5607,7 @@ Idle.ui = {
             <button class="btn" data-action="open-fletching" ${item && item.id === "knife" ? "" : "hidden"}>Fletching</button>
             <button class="btn" data-action="open-needle" ${item && item.id === "needle" ? "" : "hidden"}>Craft</button>
             <button class="btn" data-action="open-treasure" ${item && item.id === "one_eyed_hectors_treasure" ? "" : "hidden"}>Open</button>
+            <button class="btn" data-action="open-crate" ${item && item.id === "rogues_equipment_crate" ? "" : "hidden"}>Open</button>
             <button class="btn destroy-btn" data-action="destroy" ${item ? "" : "hidden"}>Destroy</button>
             <button class="btn clean-btn" data-action="clean" ${item && /grimy/i.test(item.name) ? "" : "hidden"}>Clean</button>
             <button class="btn gut-btn" data-action="gut" ${item && (item.id === "crimson_swift" || item.id === "white_cinderella_bovine" || item.id === "barbecue_pig" || item.id === "feathered_friday_monkey" || item.id === "hallowtail_bat" || item.id === "uni_horn_bear" || item.id === "magma_rat" || item.id === "cocoala") ? "" : "hidden"}>Gut</button>
@@ -5813,8 +5880,10 @@ Idle.ui = {
         if (action === "bury" && Idle.state.selectedSlot !== null) this.startBury();
         if (action === "eat" && Idle.state.selectedSlot !== null) this.eatSelected();
         if (action === "drink" && Idle.state.selectedSlot !== null) this.drinkPotion();
+        if (action === "drink-tea") this.drinkTea();
         if (action === "light-fire" && Idle.state.selectedSlot !== null) this.startCampfire();
         if (action === "open-treasure") this.openTreasure();
+        if (action === "open-crate") this.openCrate();
         if (action === "destroy" && Idle.state.selectedSlot !== null) {
           const index = Idle.state.selectedSlot;
           const gone = Idle.state.slots[index];

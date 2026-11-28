@@ -10,16 +10,26 @@ Idle.professions.thieving = {
     if (!node) return { kind: "idle", text: "Nothing." };
     const skill = state.skills.thieving;
     const rate = node.success ? this.success(node) : (1 - (node.fail || 0));
-    if (Math.random() > rate) {
+    const ring = Idle.state.equipment && Idle.state.equipment.ring === "pickpocketers_copper_ring";
+    const adjusted = ring ? Math.min(1, rate + 0.03) : rate;
+    if (Math.random() > adjusted) {
       const dmg = node.damage || 1;
       state.hp = Math.max(0, (state.hp || state.combatSkills.hitpoints.level) - dmg);
       this.gasp(node.id);
       state.activity.phase = "stun";
-      state.activity.until = performance.now() + 5000;
+      const stun = ring ? 4400 : 5000;
+      state.activity.until = performance.now() + stun;
       return { kind: "full", text: `Stunned. -${dmg} hp.` };
     }
     const levels = Idle.systems.xp.grant(skill, node.xp);
-    (node.loot || []).forEach((drop) => Idle.systems.inventory.add(state.slots, drop.id, drop.qty));
+    const doubleChance = (Idle.state.equipment && Object.values(Idle.state.equipment).filter((id) => ["thief_red_mask", "thief_boots", "thief_legs", "thief_fingerless_gloves", "thief_leather_vest"].includes(id)).length) * 0.15;
+    const isStall = Idle.data.thieving.stalls.some((s) => s.id === node.id);
+    (node.loot || []).forEach((drop) => {
+      let qty = drop.qty || 1;
+      if (!isStall && Math.random() < doubleChance) qty *= 2;
+      Idle.systems.inventory.add(state.slots, drop.id, qty);
+    });
+    if (isStall && Math.random() < 1 / 20) Idle.systems.inventory.add(state.slots, "rogues_equipment_crate", 1);
     if (node.pet && Math.random() < node.pet) Idle.systems.inventory.add(state.slots, "thiefy", 1);
     const walk = 1000 + Math.random() * 2000;
     state.activity.phase = "walk";

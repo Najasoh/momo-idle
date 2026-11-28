@@ -10,6 +10,7 @@ Idle.data.fishingTools = [
   { id: "fly_fishing_rod", name: "Fly fishing rod", sell: 99, swatch: "#8a6a3b" },
   { id: "feather", name: "Feather", sell: 0, swatch: "#e6e0d2" },
   { id: "fishing_rod", name: "Fishing rod", sell: 99, swatch: "#8a6a3b" },
+  { id: "big_fishing_net", name: "Big fishing net", sell: 152, swatch: "#8a6a3b", charges: 10 },
 ];
 
 const fish = (id, name, level, xp, sell, swatch) => ({ id, name, level, xp, sell, swatch });
@@ -17,6 +18,9 @@ const fish = (id, name, level, xp, sell, swatch) => ({ id, name, level, xp, sell
 Idle.data.fishingFish = [
   fish("raw_shrimp", "Raw shrimp", 1, 10, 26, "#e07a6a"),
   fish("raw_awabi_snail", "Raw awabi snail", 5, 8, 19, "#c4a27a"),
+  fish("raw_mackerel", "Raw mackerel", 16, 20, 10, "#6a8a4a"),
+  fish("raw_cod", "Raw cod", 23, 45, 27, "#8a9aaa"),
+  fish("raw_cod", "Raw cod", 23, 45, 27, "#8a9aaa"),
   fish("raw_crayfish", "Raw crayfish", 1, 10, 15, "#d07a62"),
   fish("raw_sardine", "Raw sardine", 5, 20, 27, "#b7c4ce"),
   fish("raw_guppy", "Raw guppy", 7, 12, 0, "#7d9a6a"),
@@ -46,6 +50,13 @@ Idle.data.fishingSpots = [
     tool: "small_fishing_net",
     area: "shore",
     fish: ["raw_shrimp", "raw_guppy", "raw_anchovies", "raw_awabi_snail"],
+  },
+  {
+    id: "big_net",
+    name: "Big fishing net",
+    tool: "big_fishing_net",
+    area: "shore",
+    fish: ["raw_mackerel", "raw_cod"],
   },
   {
     id: "cave_net",

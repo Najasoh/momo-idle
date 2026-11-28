@@ -44,8 +44,14 @@ Idle.professions.cooking = {
       state.activity = null;
       return { kind: "locked", text: `${recipe.name} requires Cooking ${recipe.level}.` };
     }
-    const meat = this.meat(state.slots, recipe);
-    if (!meat) {
+    const meat = recipe.cost ? null : this.meat(state.slots, recipe);
+    if (recipe.cost) {
+      const missing = Object.entries(recipe.cost).find(([id, qty]) => Idle.systems.inventory.count(state.slots, id) < qty);
+      if (missing) {
+        state.activity = null;
+        return { kind: "full", text: `Missing ${missing[0].replaceAll("_", " ")}.` };
+      }
+    } else if (!meat) {
       state.activity = null;
       return { kind: "full", text: `Missing raw meat for ${recipe.name}. Cooking stopped.` };
     }
@@ -55,7 +61,11 @@ Idle.professions.cooking = {
       state.activity = null;
       return { kind: "full", text: "Inventory is full. Cooking stopped." };
     }
-    Idle.systems.inventory.removeQty(state.slots, meat, 1);
+    if (recipe.cost) {
+      Object.entries(recipe.cost).forEach(([id, qty]) => Idle.systems.inventory.removeQty(state.slots, id, qty));
+    } else {
+      Idle.systems.inventory.removeQty(state.slots, meat, 1);
+    }
     Idle.systems.inventory.add(state.slots, product, 1);
     if (burnt) return { kind: "full", text: `Burnt the ${meat.replaceAll("_", " ")}. +0 xp.` };
     const levels = Idle.systems.xp.grant(skill, recipe.xp);
