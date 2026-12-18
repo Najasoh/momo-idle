@@ -18,7 +18,7 @@ Open `index.html` from this folder in a browser. Do not open it from inside the 
 
 All towns are a 15 second walk except Karamja (sail only from Port Sarim after talking to the Sailor, 30 Coins).
 
-- **Lumbridge** — mining, smithing, anvil, cooking, fishing, crafting, fletching, woodcutting, firemaking, farming. Cow, chicken, rat, goblin, spider, imp. Bank and mailbox.
+- **Draythor** — mining, smithing, anvil, cooking, fishing, crafting, fletching, woodcutting, firemaking, farming. Cow, chicken, rat, goblin, spider, imp. Bank and mailbox.
 - **Varrock** — mining, smithing (up to steel), anvil (bronze/iron/steel), woodcutting, cooking, thieving, agility. Man, woman, mugger, barbarian, thief, Varrock Guard, outlaw, black knight, grizzly bear. Grand Exchange, bank, mailbox, altar.
 - **Wizards' Tower** — wizard, imp. Wizard Mizgog (Imp Catcher).
 - **Rimmington** — rat. Hetty (Witch's Potion).
@@ -42,7 +42,7 @@ Dungeons: Secured Stronghold, Catacomb of Famine, Pit of Pestilence, Sepulchre.
 - **Farming** — hops patch for flax.
 - **Thieving** — pickpocket NPCs and stalls. 1.2s minimum.
 - **Agility** — rooftop courses. Varrock (level 30), Al Kharid (level 20).
-- **Runecrafting** — Water Altar in Lumbridge. Needs water talisman and rune/pure essence.
+- **Runecrafting** — Water Altar in Draythor. Needs water talisman and rune/pure essence.
 
 ## Combat
 

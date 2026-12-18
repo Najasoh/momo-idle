@@ -311,10 +311,13 @@ Idle.ui = {
       fight.playerSwings = playerSwings;
       const weapon = Idle.systems.combat.weapon();
       const isBow = weapon && Idle.state.equipment.weapon && /bow/i.test(Idle.state.equipment.weapon);
+      const isThrownaxe = weapon && Idle.state.equipment.weapon && /thrownaxe/i.test(Idle.state.equipment.weapon);
       if (isBow) Idle.systems.sound.play("bowdraw", false);
+      if (isThrownaxe) Idle.systems.sound.play("thrownaxe_attack.ogg", false);
       const hit = Idle.systems.combat.playerHit(mob);
       fight.mobHp = Math.max(0, fight.mobHp - hit.damage);
       if (isBow && hit.damage > 0) Idle.systems.sound.play("arrowhit", false);
+      if (hit.damage > 0 && mob.id === "chicken") Idle.systems.sound.play("chicken_gethit.mp3", false);
       if (hit.damage > 0 && (mob.id === "man" || mob.id === "woman")) {
         const male = ["gasp1m", "gasp1mb", "gasp1ml"];
         const female = ["gasp1f", "gasp1fb", "gasp1fl"];
@@ -330,11 +333,20 @@ Idle.ui = {
       this.refreshLive();
       if (fight.mobHp <= 0) this.defeatMob(mob, fight, now);
     }
-    if (fight.phase === "fight" && mobSwings > (fight.mobSwings || 0)) {
+    if (fight.phase === "fight" && mobSwings > (fight.mobSwings || 0) && !fight.special) {
       fight.mobSwings = mobSwings;
+      if (mob.id === "brutus" && Math.random() < 0.2) {
+        const special = Math.random() < 0.5 ? "charge" : "stomp";
+        fight.special = { type: special, endsAt: now + (special === "charge" ? 3000 : 2000), dodged: false };
+        this.combatLine(special === "charge" ? "*growls*" : "*Snorts*");
+        this.render();
+        return;
+      }
       const hit = Idle.systems.combat.monsterHit(mob);
+      if (mob.id === "brutus") hit.damage = Math.min(hit.damage, 3);
       fight.playerHp = Math.max(0, fight.playerHp - hit.damage);
       this.combatLine(`${mob.name} hits ${hit.damage}.`);
+      if (mob.id === "chicken") Idle.systems.sound.play("chicken_attack.ogg", false);
       if (hit.damage > 0) {
         const male = ["gethit1m", "gethit1mb", "gethit1ml", "gethit2m", "gethit2mb", "gethit2ml", "gethit3m", "gethit3mb", "gethit3ml"];
         const female = ["gethit1f", "gethit1fb", "gethit1fl", "gethit2f", "gethit2fb", "gethit2fl", "gethit3f", "gethit3fb", "gethit3fl"];
@@ -353,6 +365,18 @@ Idle.ui = {
         this.die(mob);
         return;
       }
+    }
+    if (fight.special && now >= fight.special.endsAt) {
+      if (!fight.special.dodged) {
+        const dmg = 15 + Math.floor(Math.random() * 5);
+        fight.playerHp = Math.max(0, fight.playerHp - dmg);
+        this.combatLine(`${mob.name} ${fight.special.type === "charge" ? "charges" : "stomps"} for ${dmg}.`);
+        if (fight.playerHp <= 0) { this.die(mob); return; }
+      } else {
+        this.combatLine(`You dodged the ${fight.special.type}.`);
+      }
+      fight.special = null;
+      this.render();
     }
     playerBars.forEach((bar) => { bar.style.width = `${((elapsed % playerWait) / playerWait) * 100}%`; });
     monsterBars.forEach((bar) => { bar.style.width = `${((elapsed % mobWait) / mobWait) * 100}%`; });
@@ -386,12 +410,14 @@ Idle.ui = {
       const sounds = ["bear_dth", "bear_die"];
       Idle.systems.sound.play(sounds[Math.floor(Math.random() * sounds.length)], false);
     }
+    if (mob.id === "chicken") Idle.systems.sound.play("chicken_death.ogg", false);
     if (mob.id === "brutus") Idle.state.brutusDefeated = true;
     if (mob.id === "goblin" || mob.id === "cave_goblin") Idle.state.goblinKills = (Idle.state.goblinKills || 0) + 1;
     if (Idle.state.slayerTask && Idle.state.slayerTask.id === mob.id) {
       Idle.state.slayerTask.left -= 1;
       if (Idle.state.slayerTask.left <= 0) {
         Idle.systems.inventory.add(Idle.state.slots, "slayer_coin", 1);
+        Idle.state.slayerCoinsEarned = (Idle.state.slayerCoinsEarned || 0) + 1;
         Idle.state.slayerTasksDone = (Idle.state.slayerTasksDone || 0) + 1;
         Idle.state.pushLog({ kind: "level", text: `Slayer task complete. +1 slayer coin.` });
         Idle.state.slayerTask = null;
@@ -448,6 +474,7 @@ Idle.ui = {
   die(mob) {
     const gear = {};
     Object.entries(Idle.state.equipment).forEach(([slot, id]) => {
+      if (id === "rusty_anglers_hook") return;
       if (id) gear[slot] = id;
     });
     Idle.state.equipment = Idle.systems.equipment.empty();
@@ -753,11 +780,11 @@ Idle.ui = {
     const inDungeon = Idle.state.area === "vault" || Idle.state.area === "catacomb" || Idle.state.area === "pestilence" || Idle.state.area === "sepulchre";
     if (!fight && !inDungeon) return false;
     const steps = [];
-    if (Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Sepulchre of Shadows", travel: 9 });
-    if (Idle.state.area === "pestilence" || Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Pit of Pestilence", travel: 9 });
-    if (Idle.state.area === "catacomb" || Idle.state.area === "pestilence" || Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Catacomb of Famine", travel: 9 });
-    if (inDungeon) steps.push({ label: "Exiting the entrance", travel: 9 });
-    steps.push({ label: "Walking to the Grand Exchange", travel: 15, town: true });
+    if (Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Sepulchre of Shadows", travel: 6 });
+    if (Idle.state.area === "pestilence" || Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Pit of Pestilence", travel: 6 });
+    if (Idle.state.area === "catacomb" || Idle.state.area === "pestilence" || Idle.state.area === "sepulchre") steps.push({ label: "Walking out of Catacomb of Famine", travel: 6 });
+    if (inDungeon) steps.push({ label: "Exiting the entrance", travel: 6 });
+    steps.push({ label: "Walking to the Grand Exchange", travel: 6, town: true });
     Idle.state.leave = { steps, step: 0, startedAt: performance.now(), next, town: false };
     Idle.state.fight = null;
     Idle.state.activity = null;
@@ -972,7 +999,7 @@ Idle.ui = {
     Idle.state.questRun = { id: "ides_of_milk", phase: "walk_pond", startedAt: performance.now() };
     Idle.state.place = "walking";
     Idle.state.screen = "quests";
-    Idle.state.pushLog({ kind: "pick", text: "Walking to the Lumbridge pond. 20 seconds." });
+    Idle.state.pushLog({ kind: "pick", text: "Walking to the Draythor pond. 20 seconds." });
     this.render();
   },
 
@@ -1014,7 +1041,7 @@ Idle.ui = {
       walk_gate: "Walking outside the east gate",
       spot_doric: "Spotting Doric",
       walk_doric: "Walking to Doric",
-      walk_pond: "Walking to the Lumbridge pond",
+      walk_pond: "Walking to the Draythor pond",
       search_pond: "Searching the pond",
       spot_cassius: "Spotting Cassius",
       talk_cassius: "Talking to Cassius",
@@ -1344,6 +1371,32 @@ Idle.ui = {
       const feathers = 5 + Math.floor(Math.random() * 6);
       Idle.systems.inventory.add(Idle.state.slots, "feather", feathers);
       Idle.state.pushLog({ kind: "pick", text: `Gutted crimson swift. ${feathers} feathers.` });
+    } else if (slot.id === "white_cinderella_bovine") {
+      Idle.systems.inventory.removeQty(Idle.state.slots, "white_cinderella_bovine", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "bones", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "white_cinderella_fur", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "raw_beast_meat", 1);
+      Idle.state.pushLog({ kind: "pick", text: "Gutted white cinderella bovine." });
+    } else if (slot.id === "barbecue_pig") {
+      Idle.systems.inventory.removeQty(Idle.state.slots, "barbecue_pig", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "bones", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "barbecue_pig_fur", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "raw_beast_meat", 1);
+      Idle.state.pushLog({ kind: "pick", text: "Gutted barbecue pig." });
+    } else if (slot.id === "feathered_friday_monkey") {
+      Idle.systems.inventory.removeQty(Idle.state.slots, "feathered_friday_monkey", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "bones", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "raw_bird_meat", 1);
+      const feathers = 5 + Math.floor(Math.random() * 6);
+      Idle.systems.inventory.add(Idle.state.slots, "friday_feather", feathers);
+      Idle.state.pushLog({ kind: "pick", text: `Gutted feathered friday monkey. ${feathers} feathers.` });
+    } else if (slot.id === "hallowtail_bat") {
+      Idle.systems.inventory.removeQty(Idle.state.slots, "hallowtail_bat", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "bones", 1);
+      Idle.systems.inventory.add(Idle.state.slots, "raw_bird_meat", 1);
+      const coins = 1 + Math.floor(Math.random() * 25);
+      Idle.systems.inventory.add(Idle.state.slots, "coins", coins);
+      Idle.state.pushLog({ kind: "pick", text: `Gutted hallowtail bat. ${coins} coins.` });
     } else if (slot.id === "uni_horn_bear") {
       Idle.systems.inventory.removeQty(Idle.state.slots, "uni_horn_bear", 1);
       Idle.systems.inventory.add(Idle.state.slots, "bones", 1);
@@ -1631,6 +1684,7 @@ Idle.ui = {
     else Idle.state.hp = current + healed;
     Idle.systems.inventory.removeQty(Idle.state.slots, item.id, 1);
     Idle.state.pushLog({ kind: "pick", text: `Ate ${item.name}. Healed ${healed}.` });
+    Idle.systems.sound.play("eating.ogg", false);
     Idle.systems.save.write(Idle.state);
     this.render();
   },
@@ -1645,7 +1699,7 @@ Idle.ui = {
     }
     this.stopOther("gather");
     Idle.state.activity = null;
-    Idle.state.altar = { phase: "travel", startedAt: performance.now(), travel: 30, fish: id };
+    Idle.state.altar = { phase: "travel", startedAt: performance.now(), travel: 6, fish: id };
     Idle.state.pushLog({ kind: "pick", text: `Walking to the mysterious altar. 30 seconds.` });
     this.render();
   },
@@ -1814,7 +1868,14 @@ Idle.ui = {
     const skill = Idle.state.skills.cooking;
     const recipe = Idle.professions.cooking.nodeById(id);
     if (!Idle.professions.cooking.canMake(skill, recipe)) return;
-    if (!Idle.professions.cooking.meat(Idle.state.slots, recipe)) {
+    if (recipe.cost) {
+      const missing = Object.entries(recipe.cost).find(([item, qty]) => Idle.systems.inventory.count(Idle.state.slots, item) < qty);
+      if (missing) {
+        Idle.state.pushLog({ kind: "full", text: `Missing ${missing[0].replaceAll("_", " ")} for ${recipe.name}.` });
+        this.render();
+        return;
+      }
+    } else if (!Idle.professions.cooking.meat(Idle.state.slots, recipe)) {
       Idle.state.pushLog({ kind: "full", text: `Missing raw food for ${recipe.name}.` });
       this.render();
       return;
@@ -2704,6 +2765,7 @@ Idle.ui = {
       { id: "needle", stock: 5, restock: 60, price: 106 },
       { id: "thread", stock: 10, restock: 30, price: 7 },
       { id: "spellbook_wind_strike", stock: 1, restock: 60, price: 1 },
+      ...(Idle.state.tomDone ? [{ id: "rusty_anglers_hook", stock: 1, restock: 60, price: 3200 }] : []),
     ];
     const catalog = Idle.systems.inventory.catalog();
     const now = Date.now();
@@ -2718,7 +2780,7 @@ Idle.ui = {
     return `
       <section class="panel">
         <div class="screen-head">
-          <p class="kicker">Lumbridge General Store</p>
+          <p class="kicker">Draythor General Store</p>
           <button class="text-btn" data-action="hub">Back</button>
         </div>
         <p class="hint">Buys at 40% of market price.</p>
@@ -2809,9 +2871,9 @@ Idle.ui = {
           <span class="pill">${used} / 400</span>
           <button class="text-btn" data-action="hub">Back</button>
         </div>
-        <p class="hint">Click an inventory stack, then Deposit. Click a bank icon to withdraw.</p>
-        <div class="slots">
-          ${slots.map((entry, index) => entry ? `<button class="slot filled" data-action="withdraw" data-bank="${index}" data-item="${entry.id}">${this.iconHtml(entry.id, catalog[entry.id])}<span class="qty">${entry.qty}</span></button>` : `<button class="slot" disabled></button>`).join("")}
+        <p class="hint">Click a bank icon to pick it up, then click another slot to move it. Right-click a bank icon to withdraw. Click an inventory stack, then Deposit.</p>
+        <div class="slots" data-bank-grid>
+          ${slots.map((entry, index) => entry ? `<button class="slot filled${this.holdingBank === index ? " selected" : ""}" data-action="bank-slot" data-bank="${index}" data-item="${entry.id}">${this.iconHtml(entry.id, catalog[entry.id])}<span class="qty">${entry.qty}</span></button>` : `<button class="slot" data-action="bank-slot" data-bank="${index}"></button>`).join("")}
         </div>
       </section>
     `;
@@ -2848,6 +2910,35 @@ Idle.ui = {
       return;
     }
     Idle.state.bank.splice(index, 1);
+    this.holdingBank = null;
+    Idle.systems.save.write(Idle.state);
+    this.render();
+  },
+
+  bankSlot(index) {
+    Idle.state.bank = Idle.state.bank || [];
+    if (this.holdingBank === null || this.holdingBank === undefined) {
+      if (!Idle.state.bank[index]) return;
+      this.holdingBank = index;
+      this.render();
+      return;
+    }
+    if (this.holdingBank === index) {
+      this.holdingBank = null;
+      this.render();
+      return;
+    }
+    const from = Idle.state.bank[this.holdingBank];
+    const to = Idle.state.bank[index] || null;
+    if (!from) {
+      this.holdingBank = null;
+      this.render();
+      return;
+    }
+    if (to) Idle.state.bank[this.holdingBank] = to;
+    else Idle.state.bank.splice(this.holdingBank, 1);
+    Idle.state.bank[index] = from;
+    this.holdingBank = null;
     Idle.systems.save.write(Idle.state);
     this.render();
   },
@@ -2861,7 +2952,7 @@ Idle.ui = {
     if (Idle.state.questProgress && Idle.state.questProgress.rune_mysteries) {
       this.stopOther();
       Idle.state.place = "walking";
-      Idle.state.leave = { steps: [{ label: "Talking to Aubury", travel: 10 }], step: 0, startedAt: performance.now(), next: { place: "varrock", rune: true }, town: false };
+      Idle.state.leave = { steps: [{ label: "Talking to Aubury", travel: 6 }], step: 0, startedAt: performance.now(), next: { place: "varrock", rune: true }, town: false };
       Idle.state.pushLog({ kind: "pick", text: "Talking to Aubury. 10 seconds." });
     } else {
       Idle.state.questProgress = Idle.state.questProgress || {};
@@ -3132,7 +3223,7 @@ Idle.ui = {
       }
       this.stopOther();
       Idle.state.place = "walking";
-      Idle.state.leave = { steps: [{ label: "Sailing to Karamja", travel: 10 }], step: 0, startedAt: performance.now(), next: { place: "karamja" }, town: false };
+      Idle.state.leave = { steps: [{ label: "Sailing to Karamja", travel: 6 }], step: 0, startedAt: performance.now(), next: { place: "karamja" }, town: false };
       Idle.state.pushLog({ kind: "pick", text: "Paid 30 gp. Sailing to Karamja. 10 seconds." });
       this.render();
       return;
@@ -3339,7 +3430,7 @@ Idle.ui = {
   outpostScreen() {
     const here = Idle.state.town;
     const dest = here === "al_kharid" ? "lumbridge" : "al_kharid";
-    const name = dest === "al_kharid" ? "Al Kharid" : "Lumbridge";
+    const name = dest === "al_kharid" ? "Al Kharid" : "Draythor";
     return `
       <section class="panel">
         <div class="screen-head">
@@ -3356,7 +3447,7 @@ Idle.ui = {
   },
 
   confirmOutpost(dest) {
-    const name = dest === "al_kharid" ? "Al Kharid" : "Lumbridge";
+    const name = dest === "al_kharid" ? "Al Kharid" : "Draythor";
     if (!Idle.systems.inventory.removeQty(Idle.state.slots, "coins", 10)) {
       Idle.state.pushLog({ kind: "full", text: "Passage costs 10 coins." });
       this.render();
@@ -4078,8 +4169,9 @@ Idle.ui = {
           ${tasks.map((task) => {
             const mob = Idle.professions.slayer.mob(task.id);
             const name = mob ? mob.name : task.id;
-            const locked = skill.level < (task.level || 1);
-            return `<button class="bubble ${locked ? "locked" : ""}" data-slayer="${task.id}" ${locked ? "disabled" : ""}>Lvl ${task.level || 1} ${name}</button>`;
+            const locked = skill.level < (task.level || 1) || (task.unlockCoins && (Idle.state.slayerCoinsEarned || 0) < task.unlockCoins);
+            if (task.unlockCoins && (Idle.state.slayerCoinsEarned || 0) < task.unlockCoins) return "";
+            return `<button class="bubble ${locked ? "locked" : ""}" data-slayer="${task.id}" ${locked ? "disabled" : ""}>sLvl: ${task.level || 1} cLvl: ${mob ? mob.level || 1 : "?"} ${name}</button>`;
           }).join("")}
         </div>
       </section>
@@ -4196,7 +4288,19 @@ Idle.ui = {
     const agg = mob ? mob.aggressive : null;
     const melee = mob ? mob.meleeDefence : null;
     const ranged = mob ? mob.rangedDefence : null;
+    const special = fight && fight.special;
+    const specialUi = special ? `
+      <div style="position:fixed;inset:0;pointer-events:none;z-index:50">
+        <p style="position:absolute;top:20%;left:50%;transform:translateX(-50%);color:#e6c24a;font-size:28px;font-weight:bold">${special.type === "charge" ? "*growls*" : "*Snorts*"}</p>
+        ${special.type === "charge" ? `
+          <button data-action="dodge" style="pointer-events:auto;position:absolute;left:8%;top:40%;width:80px;height:80px;background:#3a9a3a;border:4px solid #7fff7f;border-radius:8px"></button>
+          <button data-action="dodge" style="pointer-events:auto;position:absolute;right:8%;top:40%;width:80px;height:80px;background:#3a9a3a;border:4px solid #7fff7f;border-radius:8px"></button>
+        ` : `
+          <button data-action="dodge" style="pointer-events:auto;position:absolute;bottom:8%;left:50%;transform:translateX(-50%);width:80px;height:80px;background:#3a9a3a;border:4px solid #7fff7f;border-radius:8px"></button>
+        `}
+      </div>` : "";
     return `
+      ${specialUi}
       <section class="panel wide">
         <div class="screen-head" style="display:flex;align-items:center;justify-content:space-between">
           <p class="kicker">Adventure</p>
@@ -4331,8 +4435,8 @@ Idle.ui = {
         const idesReady = Idle.state.brutusDefeated;
         return `<button class="pill ${gold}" data-action="open-ides">The Ides of Milk</button>
           ${opened ? `<div class="quest-sheet">
-            <p>Meet Cassius at the Lumbridge pond, then defeat Brutus at the cow pen.</p>
-            ${idesDone ? `<p class="hint">Finished. Brutus stays farmable.</p>` : idesReady ? `<button class="btn" data-action="return-cassius">Return to Cassius · 20 seconds</button>` : `<button class="btn" data-action="start-ides">Start · walk to Lumbridge pond · 20 seconds</button>`}
+            <p>Meet Cassius at the Draythor pond, then defeat Brutus at the cow pen.</p>
+            ${idesDone ? `<p class="hint">Finished. Brutus stays farmable.</p>` : idesReady ? `<button class="btn" data-action="return-cassius">Return to Cassius · 20 seconds</button>` : `<button class="btn" data-action="start-ides">Start · walk to Draythor pond · 20 seconds</button>`}
           </div>` : ""}`;
       }
       if (quest.id === "pandemonium") {
@@ -4726,7 +4830,7 @@ Idle.ui = {
       }
       this.stopOther();
       Idle.state.place = "walking";
-      Idle.state.leave = { steps: [{ label: "Returning to Port Sarim", travel: 20 }], step: 0, startedAt: performance.now(), next: { place: "port_sarim" }, town: false };
+      Idle.state.leave = { steps: [{ label: "Returning to Port Sarim", travel: 6 }], step: 0, startedAt: performance.now(), next: { place: "port_sarim" }, town: false };
       Idle.state.pushLog({ kind: "pick", text: "Returning to Port Sarim. 20 seconds." });
       this.render();
       return;
@@ -4755,7 +4859,7 @@ Idle.ui = {
     const have = Idle.data.quests.witchs_potion.needs.every((need) => Idle.systems.inventory.count(Idle.state.slots, need.id) >= need.qty);
     this.stopOther();
     Idle.state.place = "walking";
-    Idle.state.leave = { steps: here ? [] : [{ label: "Walking to Rimmington", travel: 15 }], step: 0, startedAt: performance.now(), next: { place: "rimmington", quest: "witchs_potion", turnIn: have }, town: false };
+    Idle.state.leave = { steps: here ? [] : [{ label: "Walking to Rimmington", travel: 6 }], step: 0, startedAt: performance.now(), next: { place: "rimmington", quest: "witchs_potion", turnIn: have }, town: false };
     Idle.state.questProgress = Idle.state.questProgress || {};
     Idle.state.questProgress.witchs_potion = true;
     Idle.state.screen = "town";
@@ -4812,8 +4916,8 @@ Idle.ui = {
     }
     const here = Idle.state.town === "wizards_tower";
     const steps = here
-      ? [{ label: "Climbing to the top", travel: 10 }]
-      : [{ label: "Walking to the Wizards' Tower", travel: 15 }, { label: "Climbing to the top", travel: 10 }];
+      ? [{ label: "Climbing to the top", travel: 6 }]
+      : [{ label: "Walking to the Wizards' Tower", travel: 6 }, { label: "Climbing to the top", travel: 6 }];
     const have = ["black_bead", "yellow_bead", "red_bead", "white_bead"].every((id) => Idle.systems.inventory.count(Idle.state.slots, id) >= 1);
     this.stopOther();
     Idle.state.place = "walking";
@@ -4828,7 +4932,7 @@ Idle.ui = {
   returnToCook() {
     this.stopOther();
     Idle.state.place = "walking";
-    Idle.state.leave = { steps: [{ label: "Walking to the Cook", travel: 240 }], step: 0, startedAt: performance.now(), next: { place: "quest", quest: "cooks_assistant" }, town: false };
+    Idle.state.leave = { steps: [{ label: "Walking to the Cook", travel: 6 }], step: 0, startedAt: performance.now(), next: { place: "quest", quest: "cooks_assistant" }, town: false };
     Idle.state.screen = "quests";
     Idle.state.pushLog({ kind: "pick", text: "Walking to the Cook. 4 minutes." });
     this.render();
@@ -4940,7 +5044,7 @@ Idle.ui = {
   startExit() {
     if (Idle.state.area !== "vault") return;
     Idle.state.fight = null;
-    Idle.state.exit = { startedAt: performance.now(), travel: 9, checks: 0 };
+    Idle.state.exit = { startedAt: performance.now(), travel: 6, checks: 0 };
     Idle.state.pushLog({ kind: "pick", text: "Exiting the entrance. 9 seconds." });
     this.render();
   },
@@ -4977,7 +5081,7 @@ Idle.ui = {
     if (elapsed < exit.travel) return;
     Idle.state.exit = null;
     Idle.state.area = null;
-    Idle.state.leave = { town: true, travel: 35, startedAt: now, next: null };
+    Idle.state.leave = { town: true, travel: 6, startedAt: now, next: null };
     Idle.state.pushLog({ kind: "pick", text: "You are outside. Walking back to town. 35 seconds." });
     this.render();
   },
@@ -5053,7 +5157,7 @@ Idle.ui = {
     Idle.state.town = "lumbridge";
     Idle.state.place = "lumbridge";
     Idle.state.screen = "town";
-    Idle.state.pushLog({ kind: "pick", text: "You are home in Lumbridge." });
+    Idle.state.pushLog({ kind: "pick", text: "You are home in Draythor." });
     this.render();
   },
 
@@ -5563,6 +5667,40 @@ Idle.ui = {
     this.render();
   },
 
+  openPouch() {
+    const selected = Idle.state.selectedSlot;
+    const slot = selected === null ? null : Idle.state.slots[selected];
+    if (!slot || slot.id !== "waterlogged_pouch") return;
+    Idle.systems.inventory.removeQty(Idle.state.slots, "waterlogged_pouch", 1);
+    Idle.systems.inventory.add(Idle.state.slots, "trawlers_knot", 1);
+    Idle.state.pushLog({ kind: "pick", text: "Opened pouch: Trawlers knot." });
+    Idle.systems.save.write(Idle.state);
+    this.render();
+  },
+
+  talkTom() {
+    const shrimp = Idle.systems.inventory.count(Idle.state.slots, "raw_shrimp");
+    const anchovies = Idle.systems.inventory.count(Idle.state.slots, "raw_anchovies");
+    const coins = Idle.systems.inventory.count(Idle.state.slots, "coins");
+    if (Idle.state.tomDone) {
+      Idle.state.pushLog({ kind: "pick", text: "Old Fisher Tom: The hook is in the general store now." });
+      this.render();
+      return;
+    }
+    if (shrimp < 50 || anchovies < 25 || coins < 100) {
+      Idle.state.pushLog({ kind: "full", text: "Old Fisher Tom wants 50 shrimp, 25 anchovies, and 100 coins." });
+      this.render();
+      return;
+    }
+    Idle.systems.inventory.removeQty(Idle.state.slots, "raw_shrimp", 50);
+    Idle.systems.inventory.removeQty(Idle.state.slots, "raw_anchovies", 25);
+    Idle.systems.inventory.removeQty(Idle.state.slots, "coins", 100);
+    Idle.state.tomDone = true;
+    Idle.state.pushLog({ kind: "pick", text: "Old Fisher Tom: The rusty anglers hook is now in the general store." });
+    Idle.systems.save.write(Idle.state);
+    this.render();
+  },
+
   inventory() {
     const catalog = Idle.systems.inventory.catalog();
     const used = Idle.systems.inventory.usedCount(Idle.state.slots);
@@ -5608,6 +5746,7 @@ Idle.ui = {
             <button class="btn" data-action="open-needle" ${item && item.id === "needle" ? "" : "hidden"}>Craft</button>
             <button class="btn" data-action="open-treasure" ${item && item.id === "one_eyed_hectors_treasure" ? "" : "hidden"}>Open</button>
             <button class="btn" data-action="open-crate" ${item && item.id === "rogues_equipment_crate" ? "" : "hidden"}>Open</button>
+            <button class="btn" data-action="open-pouch" ${item && item.id === "waterlogged_pouch" ? "" : "hidden"}>Open</button>
             <button class="btn destroy-btn" data-action="destroy" ${item ? "" : "hidden"}>Destroy</button>
             <button class="btn clean-btn" data-action="clean" ${item && /grimy/i.test(item.name) ? "" : "hidden"}>Clean</button>
             <button class="btn gut-btn" data-action="gut" ${item && (item.id === "crimson_swift" || item.id === "white_cinderella_bovine" || item.id === "barbecue_pig" || item.id === "feathered_friday_monkey" || item.id === "hallowtail_bat" || item.id === "uni_horn_bear" || item.id === "magma_rat" || item.id === "cocoala") ? "" : "hidden"}>Gut</button>
@@ -5709,6 +5848,7 @@ Idle.ui = {
         if (action === "open-bank") this.openBank();
         if (action === "deposit") this.depositSelected();
         if (action === "withdraw") this.withdraw(Number(el.dataset.bank));
+        if (action === "bank-slot") this.bankSlot(Number(el.dataset.bank));
         if (action === "market-buy") { this.marketMode = "buy"; this.render(); }
         if (action === "market-sell") { this.marketMode = "sell"; this.render(); }
         if (action === "expand-item") { this.expandedItem = this.expandedItem === el.dataset.item ? null : el.dataset.item; this.render(); }
@@ -5836,6 +5976,9 @@ Idle.ui = {
         if (action === "open-pande") { this.questOpen = this.questOpen === "pandemonium" ? null : "pandemonium"; this.render(); }
         if (action === "start-pande") this.startPandemonium();
         if (action === "fight-brutus") this.startBrutus();
+        if (action === "dodge") {
+          if (Idle.state.fight && Idle.state.fight.special) Idle.state.fight.special.dodged = true;
+        }
         if (action === "quest-available") { this.questTab = "available"; this.render(); }
         if (action === "quest-progress") { this.questTab = "progress"; this.render(); }
         if (action === "quest-completed") { this.questTab = "completed"; this.render(); }
@@ -5884,6 +6027,8 @@ Idle.ui = {
         if (action === "light-fire" && Idle.state.selectedSlot !== null) this.startCampfire();
         if (action === "open-treasure") this.openTreasure();
         if (action === "open-crate") this.openCrate();
+        if (action === "open-pouch") this.openPouch();
+        if (action === "talk-old_fisher_tom") this.talkTom();
         if (action === "destroy" && Idle.state.selectedSlot !== null) {
           const index = Idle.state.selectedSlot;
           const gone = Idle.state.slots[index];
@@ -5934,6 +6079,12 @@ Idle.ui = {
         Idle.state.orders.splice(Number(el.dataset.order), 1);
         Idle.systems.save.write(Idle.state);
         this.render();
+      });
+    });
+    this.root.querySelectorAll("[data-action='bank-slot']").forEach((el) => {
+      el.addEventListener("contextmenu", (event) => {
+        event.preventDefault();
+        this.withdraw(Number(el.dataset.bank));
       });
     });
     this.root.querySelectorAll("[data-deposit]").forEach((el) => {

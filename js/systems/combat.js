@@ -201,9 +201,10 @@ Idle.systems.combat = {
   grantDamageXp(damage) {
     const style = Idle.data.meleeStyles[Idle.state.style] || Idle.data.meleeStyles.accurate;
     if (damage <= 0) return `${Idle.state.style}: no xp`;
+    const bonus = Idle.state.fight && Idle.state.fight.mob === "brutus" ? 2 : 1;
     const parts = [];
     Object.entries(style.xp).forEach(([skill, amount]) => {
-      const gained = Math.round(amount * damage * 100) / 100;
+      const gained = Math.round(amount * damage * bonus * 100) / 100;
       Idle.systems.xp.grant(Idle.state.combatSkills[skill], gained);
       parts.push(`+${gained} ${skill}`);
     });
@@ -239,18 +240,21 @@ Idle.systems.combat = {
 
   rollLoot(mob) {
     const names = [];
-    const give = (id, qty) => {
+    const give = (id, qty, unique) => {
       if (id === "coins") {
         Idle.systems.inventory.add(Idle.state.slots, "coins", qty);
         names.push(`${qty} coins`);
         return;
       }
-      if (Idle.systems.inventory.add(Idle.state.slots, id, qty)) names.push(`${qty} ${id.replaceAll("_", " ")}`);
+      if (Idle.systems.inventory.add(Idle.state.slots, id, qty)) {
+        names.push(`${qty} ${id.replaceAll("_", " ")}`);
+        if (unique || /pet|champion_scroll|key$/i.test(id)) Idle.systems.sound.play("unique_drop.ogg", false);
+      }
     };
     (mob.drops || []).forEach((drop) => give(drop.id, this.rollQty(drop)));
     (mob.table || []).forEach((drop) => {
       if (drop.chance && Math.random() >= drop.chance) return;
-      give(drop.id, this.rollQty(drop));
+      give(drop.id, this.rollQty(drop), drop.chance && drop.chance <= 1 / 1000);
     });
     if (mob.id === "gardener" && Idle.state.questProgress && Idle.state.questProgress.pirates_treasure && !Idle.state.quests.pirates_treasure) {
       if (Math.random() < 0.1) {

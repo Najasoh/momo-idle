@@ -108,6 +108,17 @@ Idle.professions.fishing = {
       state.activity = null;
       return { kind: "full", text: "Inventory is full. Fishing stopped." };
     }
+    const lucky = ["raw_shrimp", "raw_anchovies", "raw_sardine", "raw_herring"];
+    if (lucky.includes(fish.id) && state.equipment && state.equipment.ring === "minnow_scale_ring" && Math.random() < 0.03) {
+      Idle.systems.inventory.add(state.slots, fish.id, 1);
+      Idle.systems.xp.grant(skill, fish.xp);
+    }
+    if ((fish.id === "raw_shrimp" || fish.id === "raw_anchovies") && skill.level >= 10 && Math.random() < 1 / 128) {
+      Idle.systems.inventory.add(state.slots, "minnow_scale_ring", 1);
+    }
+    if ((spot.tool === "small_fishing_net" || spot.tool === "big_fishing_net") && Math.random() < 1 / 50) {
+      Idle.systems.inventory.add(state.slots, "waterlogged_pouch", 1);
+    }
     const levels = Idle.systems.xp.grant(skill, fish.xp);
     let text = `Caught ${qty > 1 ? qty + " " : ""}${fish.name} (+${fish.xp} xp).`;
     if (levels > 0) text += ` Fishing is now level ${skill.level}.`;

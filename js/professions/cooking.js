@@ -66,8 +66,20 @@ Idle.professions.cooking = {
     } else {
       Idle.systems.inventory.removeQty(state.slots, meat, 1);
     }
+    if (burnt) {
+      if (recipe.id === "scrambled_eggs") {
+        Idle.systems.inventory.add(state.slots, "bowl", 1);
+        return { kind: "full", text: "Burnt the eggs. Bowl returned." };
+      }
+      if (recipe.id === "chicken_egg_bowl") {
+        Idle.systems.inventory.add(state.slots, "bowl", 1);
+        Idle.systems.inventory.add(state.slots, "burnt_meat", 1);
+        return { kind: "full", text: "Burnt the chicken egg bowl. Bowl and burnt meat returned." };
+      }
+      Idle.systems.inventory.add(state.slots, product, 1);
+      return { kind: "full", text: `Burnt the ${meat ? meat.replaceAll("_", " ") : recipe.name}. +0 xp.` };
+    }
     Idle.systems.inventory.add(state.slots, product, 1);
-    if (burnt) return { kind: "full", text: `Burnt the ${meat.replaceAll("_", " ")}. +0 xp.` };
     const levels = Idle.systems.xp.grant(skill, recipe.xp);
     let text = `Cooked ${recipe.name} (+${recipe.xp} xp).`;
     if (levels > 0) text += ` Cooking is now level ${skill.level}.`;

@@ -10,6 +10,7 @@ Idle.data.slayerTasks = [
   { id: "giant_rat", level: 1 },
   { id: "goblin_lvl2", level: 1 },
   { id: "scorpion_14", level: 10 },
+  { id: "brutus", level: 1, unlockCoins: 10 },
 ];
 
 Idle.data.slayerItems = [

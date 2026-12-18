@@ -4,7 +4,7 @@
 
 | Town | Walk | Professions | Mobs | NPCs | Services |
 |---|---|---|---|---|---|
-| Lumbridge | 15s | Mining, Smithing, Anvil, Cooking, Fishing, Crafting, Fletching, Woodcutting, Firemaking, Farming | Cow, Chicken, Rat, Goblin, Spider, Imp | Cook, Fred, Cassius, Fisher Fred, Lumberjack Beave, Talsy, General Store | Mailbox, Bank |
+| Draythor | 15s | Mining, Smithing, Anvil, Cooking, Fishing, Crafting, Fletching, Woodcutting, Firemaking, Farming | Cow, Chicken, Rat, Goblin, Spider, Imp | Cook, Fred, Cassius, Fisher Fred, Lumberjack Beave, Talsy, General Store | Mailbox, Bank |
 | Varrock | 15s | Mining, Smithing (up to steel), Anvil (bronze/iron/steel), Woodcutting, Cooking, Thieving, Agility | Man, Woman, Mugger, Barbarian, Thief, Varrock Guard, Outlaw, Black Knight, Giant rat, Grizzly bear, Goblin, Rat | Doric, Aubury | Grand Exchange, Mailbox, Bank, Altar |
 | Wizards' Tower | 15s | — | Wizard, Imp | Wizard Mizgog | — |
 | Rimmington | 15s | — | Rat | Hetty | — |
@@ -90,4 +90,4 @@ Karamja can only be reached by sailing from Port Sarim after talking to the Sail
 
 ## Sounds
 
-- Bury, cooking, anvil, walk, teleport, pick hits, bow draw, arrow hit, coin pickup, male/female hit, grand exchange, bear death, bird ambience (Lumbridge/Varrock), death (gender), gasp (pickpocket fail).
+- Bury, cooking, anvil, walk, teleport, pick hits, bow draw, arrow hit, coin pickup, male/female hit, grand exchange, bear death, bird ambience (Draythor/Varrock), death (gender), gasp (pickpocket fail).

@@ -5,11 +5,11 @@ How to use this: each entry says what changed and which file to open if you want
 ## 2026-11-17
 
 ### Herblore
-- New profession in Lumbridge. Mix potions at the herblore screen.
+- New profession in Draythor. Mix potions at the herblore screen.
 - Guam leaf (347 ge). Grimy guam leaf (271 ge).
 - Clean button on any grimy item. Needs Herblore 1. Awards 2.5 XP and turns the grimy item into the clean version.
 - Attack potion recipe: 1 guam + 1 eye of newt. Needs Herblore 1. 25 XP. 1.8s. Produces Attack potion (3).
-- Files: `js/data/herblore.js`, `js/professions/herblore.js`, `js/data/towns.js` (Lumbridge professions), `js/ui.js` (`cleanHerb`, herblore screen).
+- Files: `js/data/herblore.js`, `js/professions/herblore.js`, `js/data/towns.js` (Draythor professions), `js/ui.js` (`cleanHerb`, herblore screen).
 
 ### Attack potions
 - Attack potion (3) 12 ge, (2) 11 ge, (1) 5 ge.
@@ -23,7 +23,7 @@ How to use this: each entry says what changed and which file to open if you want
 - File: `js/professions/herblore.js` (`tick`).
 
 ### Hunter
-- New profession in Lumbridge. Bird snares required. Consumed only on a successful catch.
+- New profession in Draythor. Bird snares required. Consumed only on a successful catch.
 - Trap limits: 2 at level 1, 3 at 40, 4 at 60, 5 at 80.
 - Catch chance starts at 39% and scales toward 100% in the high 40s.
 - Catch time is weighted toward 15–40 seconds.
@@ -35,7 +35,7 @@ How to use this: each entry says what changed and which file to open if you want
 - File: `js/state.js` (boot skill restore list).
 
 ### Al Kharid
-- New town. 20 second walk from Lumbridge or Varrock.
+- New town. 20 second walk from Draythor or Varrock.
 - Outpost Guard: pay 10 coins to cross. Same guard on both sides.
 - Monk Fennec: sells cabbage, jug of water, body rune, leather boots, bucket, bronze mace, fire rune, water rune. 20 coins each. 50s restock. No sell button.
 - Ali Morrisane: buys at 55% GE, sells at 100% GE. Stock includes pot, jug, waterskin(3), desert gear, fez, menaphite purple and red sets, runes.
@@ -194,7 +194,7 @@ How to use this: each entry says what changed and which file to open if you want
 - Files: `js/data/towns.js`, `js/data/combat.js` (quest, items, gardener), `js/ui.js` (talk handlers, choice overlay), `js/systems/combat.js` (treasure drop).
 
 ### Rimmington and Witch's Potion
-- New town: Rimmington. 15 second walk from Lumbridge.
+- New town: Rimmington. 15 second walk from Draythor.
 - NPC: Hetty. Quest: Witch's Potion. Needs 1 Burnt meat, 1 Eye of newt, 1 Onion, 1 Rat's tail.
 - Rat's tail only drops from rats while the quest is active.
 - File: `js/data/towns.js` (rimmington block and `townTravel`), `js/data/combat.js` (`witchs_potion` in `Idle.data.quests`, onion and rats_tail in `combatDrops`), `js/systems/combat.js` (`rollLoot`, the rat check).
@@ -214,7 +214,7 @@ How to use this: each entry says what changed and which file to open if you want
 ## 2026-10-20
 
 ### Wizards' Tower is its own area
-- New town: Wizards' Tower. Travel from Lumbridge is 15s. Has Wizard (lvl 9), Imp, and Wizard Mizgog.
+- New town: Wizards' Tower. Travel from Draythor is 15s. Has Wizard (lvl 9), Imp, and Wizard Mizgog.
 - Files: `js/data/towns.js` (town block and `townTravel`), `js/data/combat.js` (Wizard mob).
 
 ### Imp Catcher quest
